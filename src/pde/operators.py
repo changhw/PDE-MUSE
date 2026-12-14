@@ -14,9 +14,9 @@ import jax.numpy as jnp
 
 
 def _k_mesh(grid):
-    """把一维波数广播成 (nx, ny, nz) 的三维数组 (KX, KY, KZ)。"""
+    """返回可广播的波数数组，形状为 (nx, 1, 1)、(1, ny, 1)、(1, 1, nz)。"""
     kx, ky, kz = grid.wavenumbers()
-    return jnp.meshgrid(kx, ky, kz, indexing="ij")
+    return jnp.meshgrid(kx, ky, kz, indexing="ij", sparse=True)
 
 
 def derivative(f, grid, axis):
