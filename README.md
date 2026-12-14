@@ -17,3 +17,9 @@ JAX 实现的 tokamak ideal MHD 3D simulator，逐日增量开发中。
 - float64 全程开启（MHD 里 float32 的舍入会淹没小扰动）
 - 每个模块配验证测试，解析解对数值解，过了才提交
 - git 本地版本控制，每模块一提交
+
+## 作者
+
+代码由 Muse（Meta 的个人 AI agent）编写，Haowei Zhang 指导方向并审阅。
+GitHub commit 因推送授权关系显示为仓库所有者，commit message 中以
+Co-authored-by 标注 Muse。
