@@ -19,9 +19,16 @@ def _k_mesh(grid):
     return jnp.meshgrid(kx, ky, kz, indexing="ij", sparse=True)
 
 
+def _first_k_mesh(grid):
+    """实数场一阶导数：仅将偶数网格方向的 Nyquist 波数置零。"""
+    ks = tuple(k.at[n // 2].set(0) if n % 2 == 0 else k
+               for n, k in zip(grid.shape, grid.wavenumbers()))
+    return jnp.meshgrid(*ks, indexing="ij", sparse=True)
+
+
 def derivative(f, grid, axis):
     """沿 axis (0=x, 1=y, 2=z) 的一阶导数。"""
-    k = _k_mesh(grid)[axis]
+    k = _first_k_mesh(grid)[axis]
     return jnp.fft.ifftn(1j * k * jnp.fft.fftn(f)).real
 
 
@@ -29,7 +36,7 @@ def grad(f, grid):
     """标量场 -> 向量场 (3, nx, ny, nz)。"""
     f_hat = jnp.fft.fftn(f)
     return jnp.stack([
-        jnp.fft.ifftn(1j * k * f_hat).real for k in _k_mesh(grid)
+        jnp.fft.ifftn(1j * k * f_hat).real for k in _first_k_mesh(grid)
     ])
 
 
@@ -49,7 +56,14 @@ def curl(v, grid):
 
 
 def laplacian(f, grid):
-    """拉普拉斯算子：傅里叶空间乘以 -|k|^2。"""
+    """标准谱拉普拉斯算子：保留 Nyquist 二阶导数，用于扩散。"""
     kx, ky, kz = _k_mesh(grid)
+    k2 = kx**2 + ky**2 + kz**2
+    return jnp.fft.ifftn(-k2 * jnp.fft.fftn(f)).real
+
+
+def compatible_laplacian(f, grid):
+    """与 div(grad(f)) 相容；偶数方向 Nyquist 分量不受该方向扩散抑制。"""
+    kx, ky, kz = _first_k_mesh(grid)
     k2 = kx**2 + ky**2 + kz**2
     return jnp.fft.ifftn(-k2 * jnp.fft.fftn(f)).real
