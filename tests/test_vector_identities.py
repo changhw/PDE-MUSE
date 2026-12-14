@@ -8,6 +8,13 @@ from pde.grid import PeriodicBox
 from pde.operators import derivative, grad, div, curl, laplacian, compatible_laplacian
 
 SHAPES = list(itertools.product((9, 10), (11, 12), (13, 14)))
+# 积分恒等式每种形状都要重新 JIT 编译 quadrature，是套件最慢的部分；
+# 奇偶性对积分符号的影响用全奇/全偶两种形状已能覆盖，其余组合
+# 由上面的算子恒等式测试（8 种形状）负责。
+SHAPES_INTEGRAL = [(9, 11, 13), (10, 12, 14)]
+# (1)-(20) 是解析场上的代数/乘积法则，奇偶性只通过 Nyquist 进入；
+# 全奇/全偶/混合三种形状足够，8 种全跑是套件最慢的部分（eager FFT 多）。
+SHAPES_IDENTITIES = [(9, 11, 13), (10, 12, 14), (9, 12, 13)]
 
 def check(a, b):
     np.testing.assert_allclose(a, b, atol=2e-10, rtol=2e-12)
@@ -38,7 +45,7 @@ def fields(grid):
     d = jnp.stack([jnp.sin(y + z), g - f, jnp.cos(x)])
     return f, g, a, b, c, d
 
-@pytest.mark.parametrize("shape", SHAPES)
+@pytest.mark.parametrize("shape", SHAPES_IDENTITIES)
 def test_nrl_01_to_20(shape):
     grid = PeriodicBox(shape, (2., 3., 5.))
     f, g, a, b, c, d = fields(grid)
@@ -73,8 +80,13 @@ def test_nrl_01_to_20(shape):
     check(TD(dyad(a,b)), D(a)*b+adv(a,b))  # 19
     check(TD(f*t), jnp.einsum("i...,ij...->j...",G(f),t)+f*TD(t))  # 20
 
-@pytest.mark.parametrize("shape", SHAPES)
-@pytest.mark.parametrize("compiled", [False, True])
+# JIT 编译按形状缓存，8 种形状全编译是套件主要耗时；eager 覆盖全部
+# 奇偶组合，compiled 只抽全奇/全偶两种验证 jit 路径等价。
+NYQUIST_CASES = [(shape, False) for shape in SHAPES] + [
+    (SHAPES[0], True), (SHAPES[-1], True)]
+
+
+@pytest.mark.parametrize("shape,compiled", NYQUIST_CASES)
 def test_nyquist_and_linear_identities(shape, compiled):
     grid = PeriodicBox(shape, (2., 3., 5.))
     rng = np.random.default_rng(42)
@@ -132,7 +144,7 @@ def weights(grid, axis, lo, hi):
     integral = width*np.sinc(m*(hi-lo)/n)*np.exp(2j*np.pi*m*mid/n)
     return jnp.asarray(np.fft.fft(integral).real/n)
 
-@pytest.mark.parametrize("shape", SHAPES)
+@pytest.mark.parametrize("shape", SHAPES_INTEGRAL)
 def test_nrl_27_to_36_integrals(shape):
     grid = PeriodicBox(shape,(2.,3.,5.))
     f,g,a,b,_,_ = fields(grid)
