@@ -5,7 +5,7 @@
 
 ## 通用 PDE 层
 - [x] Day 1: 项目骨架 + 周期盒谱微分算子 (grad/div/curl/laplacian)
-- [ ] 时间积分器 (RK4 + scan) 与 CFL 估计
+- [x] Day 2: 时间积分器 (RK4 + scan) 与 CFL 估计
 - [ ] 解析公式输入层 (SymPy -> JAX, 自动微分求导数)
 - [ ] 有限差分算子 (非周期方向, 2nd/4th order) + 边界条件
 - [ ] 圆柱坐标几何 (R, Z, phi) 度规与算子
