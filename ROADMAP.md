@@ -1,0 +1,24 @@
+# Roadmap — JAX tokamak ideal MHD 3D simulator
+
+目标：底层是通用 PDE 求解框架，上层是 ideal MHD 物理，最终到环向几何的 3D tokamak。
+每天推进一个小模块，测试通过后 git 提交。
+
+## 通用 PDE 层
+- [x] Day 1: 项目骨架 + 周期盒谱微分算子 (grad/div/curl/laplacian)
+- [ ] 时间积分器 (RK4 + scan) 与 CFL 估计
+- [ ] 解析公式输入层 (SymPy -> JAX, 自动微分求导数)
+- [ ] 有限差分算子 (非周期方向, 2nd/4th order) + 边界条件
+- [ ] 圆柱坐标几何 (R, Z, phi) 度规与算子
+
+## MHD 物理层
+- [ ] Ideal MHD 方程 RHS (原始变量, 周期盒)
+- [ ] 线性 Alfvén 波验证 (色散关系)
+- [ ] Orszag-Tang vortex 验证 (能量守恒)
+- [ ] div(B) 清理 / 约束输运讨论与实现
+- [ ] 环向平衡: Solov'ev 解析平衡输入
+- [ ] 线性化 MHD + 特征值 (kink/tearing 味儿)
+- [ ] 非线性 3D 环向运行 + 诊断 (能量, q profile)
+
+## 通用化
+- [ ] 把 PDE 系统抽象成可插拔 RHS (同一框架跑 wave / Burgers / MHD)
+- [ ] 自动微分应用: 伴随梯度 / 参数敏感性 demo
