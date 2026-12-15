@@ -48,3 +48,12 @@
   PYTHONPATH=src（此前照抄跑不通）。
 - Commit：本地 9f4584a，GitHub ce96f75（本条哈希补记为其后的小提交）。
 - 下一步：有限差分算子（非周期方向 2nd/4th order）+ 边界条件。
+
+## 2026-12-15 (算例, Haowei 要求加入仓库)
+- 算例：`examples/shear_alfven_wave.py` — 线性剪切阿尔芬波，
+  Day 1 谱导数 + Day 2 RK4/scan + Day 3 解析层初值 b_y = sin(z)
+  的第一次拼装。B0 沿 z、rho0 = mu0 = 1、v_A = 1，nz = 64，
+  一个周期 320 步。结果：T/4 时 max|b_y| = 1.9e-9（磁能全转
+  动能），T 时 b_y 对解析解最大误差 1.3e-10、v_y 7.8e-9，
+  能量漂移 6.4e-11。方程仍是手写线性化形式，正式 MHD RHS
+  模块按路线图在后面。

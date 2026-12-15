@@ -12,6 +12,12 @@ JAX 实现的 tokamak ideal MHD 3D simulator，逐日增量开发中。
 
 （以后迁到项目自己的 .venv。）
 
+## 算例
+
+- `examples/shear_alfven_wave.py`：线性剪切阿尔芬波。解析层给初值
+  b_y = sin(z)，谱导数 + RK4 推进一个周期，与解析解对照误差
+  ~1e-10。运行：`PYTHONPATH=src python examples/shear_alfven_wave.py`
+
 ## 约定
 
 - float64 全程开启（MHD 里 float32 的舍入会淹没小扰动）
