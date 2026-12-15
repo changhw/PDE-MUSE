@@ -8,7 +8,7 @@ JAX 实现的 tokamak ideal MHD 3D simulator，逐日增量开发中。
 
 当前云电脑上 JAX 装在预习课的 venv 里：
 
-    ~/workspace/proactivity/jax-prep-2026-12-15/venv/bin/python -m pytest tests/ -v
+    PYTHONPATH=src ~/workspace/proactivity/jax-prep-2026-12-15/venv/bin/python -m pytest tests/ -v
 
 （以后迁到项目自己的 .venv。）
 

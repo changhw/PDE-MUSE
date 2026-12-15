@@ -29,3 +29,22 @@
   实数场约定注释），不会覆盖 PR #2。
 - Commit：本地 a756bd9，GitHub d647323（本条哈希补记为其后的小提交）。
 - 下一步：解析公式输入层（SymPy -> JAX，自动微分求导数）。
+
+## 2026-12-15 (Day 3, 晚间定时任务)
+- 模块：`src/pde/analytic.py` — 解析公式输入层。`AnalyticField`
+  把 SymPy 表达式（或字符串公式）经 `lambdify(modules="jax")`
+  转成 JAX 函数：网格求值、gradient / partial / hessian /
+  laplacian 全部走自动微分（单点 grad + vmap 拍平网格），
+  参数带默认值且调用时可覆盖，`parameter_gradient` 给参数敏感性；
+  `AnalyticVectorField` 给向量场的 jacobian / divergence / curl
+  （笛卡尔式普通偏导，带度规的版本留给几何层）。
+- 验证（新增 9 个测试，全量 41 个全过）：对
+  f = a*sin(x)*exp(-y^2/2) + sqrt(z^2+k)，AD 梯度对 SymPy 符号
+  导数最大差 2.2e-16，拉普拉斯 8.9e-16，df/da 差 0；
+  周期函数上 AD 梯度对 Day 1 谱梯度差 9.4e-15、拉普拉斯差
+  1.4e-13；B = curl A 时 div B 最大值 4.4e-16；
+  椭圆截面 psi(R, Z) 磁轴处梯度为 0、外侧 dpsi/dR 与手算 0.72 一致。
+- 备注：给现有 venv 补装了 sympy 1.14.0；README 测试命令补上
+  PYTHONPATH=src（此前照抄跑不通）。
+- Commit：本地与 GitHub 哈希见下一条小提交补记。
+- 下一步：有限差分算子（非周期方向 2nd/4th order）+ 边界条件。
