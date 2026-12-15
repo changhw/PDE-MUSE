@@ -46,5 +46,5 @@
   椭圆截面 psi(R, Z) 磁轴处梯度为 0、外侧 dpsi/dR 与手算 0.72 一致。
 - 备注：给现有 venv 补装了 sympy 1.14.0；README 测试命令补上
   PYTHONPATH=src（此前照抄跑不通）。
-- Commit：本地与 GitHub 哈希见下一条小提交补记。
+- Commit：本地 9f4584a，GitHub ce96f75（本条哈希补记为其后的小提交）。
 - 下一步：有限差分算子（非周期方向 2nd/4th order）+ 边界条件。
