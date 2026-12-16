@@ -7,7 +7,9 @@
 - [x] Day 1: 项目骨架 + 周期盒谱微分算子 (grad/div/curl/laplacian)
 - [x] Day 2: 时间积分器 (RK4 + scan) 与 CFL 估计
 - [x] Day 3: 解析公式输入层 (SymPy -> JAX, 自动微分求导数)
-- [ ] 有限差分算子 (非周期方向, 2nd/4th order) + 边界条件
+- [x] Day 4: 有限差分一阶导数 (非周期方向, 内点 2nd/4th order)
+      + 单边 stencil 边界闭合 (2nd/3rd/4th order 对照)
+- [ ] 边界条件续: ghost point + Dirichlet/Neumann; 二阶导数算子
 - [ ] 圆柱坐标几何 (R, Z, phi) 度规与算子
 
 ## MHD 物理层
