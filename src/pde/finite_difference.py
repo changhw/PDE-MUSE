@@ -1,10 +1,13 @@
-"""非周期方向的有限差分一阶导数：中心差分内点 + 单边 stencil 边界闭合。
+"""非周期方向的有限差分导数：一阶（Day 4）与二阶（Day 5）。
 
 为什么需要它：谱方法（Day 1）只适用于周期方向。tokamak 的 R、Z 方向
 有真实边界（等离子体边缘、壁），那里的导数只能用边界内侧的点拼，
 这就是单边 stencil（one-sided stencil）。ghost point + Dirichlet/
-Neumann 是另一种处理方式，留到后面的模块；今天先把单边闭合做扎实，
-因为它不需要额外的边界条件数据，任何场都能直接求导。
+Neumann 是另一条路线（boundary.py，Day 5）：域外虚构点层，
+用边界条件定值，内点模板原样滑到边界。两条路线分工：
+单边闭合不需要边界条件数据、任何场直接求导；
+ghost 把物理边界条件显式带进格式（Neumann 边界的 Laplacian
+就靠它）。二阶导数两种都支持，见 second_derivative。
 
 格式（均匀网格，间距 h）：
 - 内点中心差分：二阶 (-1, 0, 1)/2h，
@@ -104,4 +107,96 @@ def first_derivative(f, h, axis=0, order=4, boundary_order=None):
     out = out.at[0].set(left / h)
     out = out.at[-1].set(right / h)
 
+    return jnp.moveaxis(out, 0, axis)
+
+
+# 二阶导数单边/偏置闭合系数（实际导数 = sum(c_i f_i) / h^2）。
+# 同样由 Vandermonde 精确性条件解出（有理数精确求解后抄入）：
+# - 二阶闭合 4 点 (2, -5, 4, -1)，对三次多项式精确。
+# - 四阶闭合在 i=0 用 6 点、i=1 用 6 点偏置模板，对五次多项式精确。
+# 注意四阶闭合系数绝对值之和约 53/h^2，而内点模板只有 64/12h^2
+# 约 5.3/h^2——边界点二阶导数的噪声放大是内点的十倍。
+# 这是单边闭合的老问题（Day 4 讲过一阶导数版），阶数越高越甚；
+# 真要高阶精度又怕噪声，ghost + 物理边界条件或 SBP-SAT 是出路。
+_SECOND_ONE_SIDED_2 = (2.0, -5.0, 4.0, -1.0)
+_SECOND_ONE_SIDED_4 = (15.0 / 4, -77.0 / 6, 107.0 / 6, -13.0, 61.0 / 12, -5.0 / 6)
+_SECOND_BIASED_4 = (5.0 / 6, -5.0 / 4, -1.0 / 3, 7.0 / 6, -1.0 / 2, 1.0 / 12)
+
+
+def second_derivative(f, h, axis=0, order=2, bc_left=None, bc_right=None,
+                      neumann_order=2):
+    """沿 axis 的二阶导数，均匀网格间距 h。
+
+    order=2（默认）：内点 (f_{i-1} - 2f_i + f_{i+1})/h^2。
+        给了 bc 的一侧用 ghost 填充（boundary.fill_ghost），
+        同一模板算到边界点——Neumann 边界的 Laplacian 靠这个；
+        没给 bc 的一侧用二阶单边闭合 (2, -5, 4, -1)/h^2。
+        注意 Dirichlet 侧 ghost 代入得到恒为零（奇反射反对称，
+        见 boundary.py 的说明）：Dirichlet 节点值已知、PDE 不在
+        那里列方程，这个零不要当物理量用；想要边界点真实的
+        二阶导数值，那一侧就别传 bc，走单边闭合。
+    order=4：内点五点模板 (-1, 16, -30, 16, -1)/12h^2，
+        i=1/n-2 偏置六点闭合，边界单边六点闭合，全程四阶。
+        四阶不接受 Dirichlet/Neumann ghost：反射填充的 ghost
+        误差 O(h^2)/O(h^3) 除以 h^2 后会把边界精度拉回
+        O(1)/O(h)，名义四阶名不副实——要么单边闭合，
+        要么以后做高阶 ghost 外推。周期 bc 两侧都给则 wrap，
+        模板处处中心差分，精确无闭合误差。
+    """
+    from pde.boundary import fill_ghost
+
+    if order not in (2, 4):
+        raise ValueError(f"order 只能是 2 或 4，收到 {order}")
+    g = jnp.moveaxis(f, axis, 0)
+    n = g.shape[0]
+
+    if order == 4:
+        periodic = (bc_left is not None and bc_right is not None
+                    and bc_left[0] == "periodic" and bc_right[0] == "periodic")
+        if (bc_left is not None or bc_right is not None) and not periodic:
+            raise ValueError(
+                "order=4 只接受周期 bc；Dirichlet/Neumann 反射 ghost "
+                "精度不够（见 docstring），请不传 bc 走单边闭合，"
+                "或用 order=2 + ghost")
+        if periodic:
+            if n < 5:
+                raise ValueError(f"axis 方向只有 {n} 个点，至少需要 5 个")
+            p = jnp.moveaxis(
+                fill_ghost(f, h, bc_left, bc_right, axis=axis, width=2), axis, 0)
+            out = (-p[:-4] + 16 * p[1:-3] - 30 * p[2:-2]
+                   + 16 * p[3:-1] - p[4:]) / (12 * h ** 2)
+            return jnp.moveaxis(out, 0, axis)
+        if n < 6:
+            raise ValueError(f"axis 方向只有 {n} 个点，至少需要 6 个")
+        out = jnp.empty_like(g)
+        out = out.at[2:-2].set(
+            (-g[:-4] + 16 * g[1:-3] - 30 * g[2:-2]
+             + 16 * g[3:-1] - g[4:]) / (12 * h ** 2))
+        # i=1 偏置闭合（f_0..f_5），右端镜像（系数反序，偶导数不变号）。
+        out = out.at[1].set(
+            sum(c * g[i] for i, c in enumerate(_SECOND_BIASED_4)) / h ** 2)
+        out = out.at[-2].set(
+            sum(c * g[-1 - i] for i, c in enumerate(_SECOND_BIASED_4)) / h ** 2)
+        out = out.at[0].set(
+            sum(c * g[i] for i, c in enumerate(_SECOND_ONE_SIDED_4)) / h ** 2)
+        out = out.at[-1].set(
+            sum(c * g[-1 - i] for i, c in enumerate(_SECOND_ONE_SIDED_4)) / h ** 2)
+        return jnp.moveaxis(out, 0, axis)
+
+    # order == 2：先按 bc 填充（没给 bc 的一侧先随便填，
+    # 边界行随后用单边闭合覆盖），再统一滑模板。
+    if n < 4:
+        raise ValueError(f"axis 方向只有 {n} 个点，至少需要 4 个")
+    pad_left = bc_left if bc_left is not None else ("periodic",)
+    pad_right = bc_right if bc_right is not None else ("periodic",)
+    p = jnp.moveaxis(
+        fill_ghost(f, h, pad_left, pad_right, axis=axis, width=1,
+                   neumann_order=neumann_order), axis, 0)
+    out = (p[:-2] - 2 * p[1:-1] + p[2:]) / h ** 2
+    if bc_left is None:
+        out = out.at[0].set(
+            sum(c * g[i] for i, c in enumerate(_SECOND_ONE_SIDED_2)) / h ** 2)
+    if bc_right is None:
+        out = out.at[-1].set(
+            sum(c * g[-1 - i] for i, c in enumerate(_SECOND_ONE_SIDED_2)) / h ** 2)
     return jnp.moveaxis(out, 0, axis)

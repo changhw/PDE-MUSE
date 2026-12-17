@@ -76,3 +76,32 @@
 - Commit：本地 5089b66，GitHub 0184c62（本条哈希补记为其后的小提交）。
 - 下一步：ghost point + Dirichlet/Neumann 边界条件 + 二阶导数算子，
   或按路线图进入圆柱坐标几何。
+
+## 2026-12-17 (Day 5, 晚间定时任务)
+- 模块：`src/pde/boundary.py` — ghost point 边界条件
+  （节点中心约定）：`fill_ghost` 支持 Dirichlet 奇反射、
+  Neumann 偶反射（填充阶数可切换，一阶只作对照）、周期 wrap，
+  bc 值可沿边界面变化（广播）；`enforce_dirichlet` 强制
+  边界节点值。`finite_difference.second_derivative` —
+  二阶内点模板 + ghost（Neumann 边界 Laplacian 靠它）或
+  单边闭合；四阶内点 + 偏置/单边六点闭合（系数有理数精确
+  解出），四阶拒绝 Dirichlet/Neumann 反射 ghost（精度不够，
+  名义四阶名不副实），周期 bc 可 wrap。
+- 验证（新增 9 个测试，全量 58 个全过）：ghost 值误差阶
+  Neumann 二阶填充比值 ~8、一阶与 Dirichlet ~4；
+  1D Poisson 左 Neumann 右 Dirichlet：一阶填充全局误差比值
+  2.00（O(h)）、二阶填充 4.00（O(h^2)），N=129 时
+  9.7e-3 对 1.3e-5（差约 770 倍）——边界条件差一阶，
+  整个解差一阶；cos(pi x) 边界 Laplacian 一阶填充收敛到
+  真值一半 -pi^2/2、二阶填充误差比值 ~4；Dirichlet ghost
+  Laplacian 恒为零的坑实测钉住；热方程双端绝缘 cos 模
+  衰减对解析解、总热量守恒到 1e-10 内；二阶导数 e^x
+  二阶比值 ~4、四阶粗网格比值 ~16，N=513 四阶误差停在
+  约 7e-10 舍入地板（单边闭合系数和约 53/h^2 放大舍入）。
+- 备注：组装 Poisson 矩阵时踩了两个坑并写进测试注释——
+  vmap 探单位向量得到的是矩阵的列（要转置）；非齐次 bc
+  让算子变仿射，探矩阵须用齐次 bc、常数项移右端。
+- Commit：本地待补，GitHub 待补（本条哈希补记为其后的小提交）。
+- 下一步：圆柱坐标几何 (R, Z, phi)：环向傅里叶 + R-Z 网格
+  的度规与算子（grad/div/curl 的圆柱形式），或先做
+  ideal MHD RHS 周期盒版。

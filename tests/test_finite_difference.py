@@ -18,7 +18,7 @@ import jax
 import jax.numpy as jnp
 import pytest
 
-from pde.finite_difference import first_derivative
+from pde.finite_difference import first_derivative, second_derivative
 from pde.time_integration import integrate
 
 NS = (65, 129, 257, 513)
@@ -143,3 +143,52 @@ def test_invalid_arguments():
         first_derivative(f, 0.1, boundary_order=5)
     with pytest.raises(ValueError):
         first_derivative(jnp.ones(4), 0.1, order=4)
+
+
+def test_second_derivative_convergence_orders():
+    """f = e^x（f'' = e^x）：二阶格式全局最大误差比值 ~4；
+    四阶格式在舍入地板之上比值 ~16。注意四阶单边闭合系数
+    绝对值之和约 53/h^2，N=513 时边界误差已触到 float64
+    舍入地板（约 2e-10）不再下降——系数放大噪声的实测，
+    所以四阶只测到 N=257 的比值，并单独断言地板量级。"""
+    errs2 = []
+    for n in NS:
+        x = jnp.linspace(0.0, 1.0, n)
+        h = 1.0 / (n - 1)
+        f = jnp.exp(x)
+        errs2.append(float(jnp.max(jnp.abs(
+            second_derivative(f, h, order=2) - f))))
+    ratios2 = [errs2[i] / errs2[i + 1] for i in range(len(NS) - 1)]
+    assert all(abs(r / 4 - 1) < 0.05 for r in ratios2), ratios2
+    # 四阶在粗网格段测收敛（细了就撞舍入地板，见下）
+    errs4 = []
+    for n in (17, 33, 65, 129):
+        x = jnp.linspace(0.0, 1.0, n)
+        h = 1.0 / (n - 1)
+        f = jnp.exp(x)
+        errs4.append(float(jnp.max(jnp.abs(
+            second_derivative(f, h, order=4) - f))))
+    ratios4 = [errs4[i] / errs4[i + 1] for i in range(3)]
+    assert all(abs(r / 16 - 1) < 0.1 for r in ratios4), ratios4
+    # N=513：截断误差本应 ~5e-11，实测停在约 7e-10 的舍入地板
+    x = jnp.linspace(0.0, 1.0, 513)
+    f = jnp.exp(x)
+    floor = float(jnp.max(jnp.abs(second_derivative(f, 1.0 / 512, order=4) - f)))
+    assert floor < 2e-9
+
+
+def test_second_derivative_periodic_order4_and_bc_guard():
+    """周期 bc + 四阶：模板处处中心差分，sin 的二阶导数误差
+    纯四阶；非周期 bc + 四阶应报错（反射 ghost 精度不够）。"""
+    errs = []
+    for n in (64, 128, 256):
+        x = jnp.linspace(0.0, 2 * jnp.pi, n, endpoint=False)
+        h = 2 * jnp.pi / n
+        d = second_derivative(jnp.sin(x), h, order=4,
+                              bc_left=("periodic",), bc_right=("periodic",))
+        errs.append(float(jnp.max(jnp.abs(d + jnp.sin(x)))))
+    ratios = [errs[i] / errs[i + 1] for i in range(2)]
+    assert all(abs(r / 16 - 1) < 0.05 for r in ratios), ratios
+    with pytest.raises(ValueError):
+        second_derivative(jnp.ones(16), 0.1, order=4,
+                          bc_left=("neumann", 0.0), bc_right=("neumann", 0.0))
