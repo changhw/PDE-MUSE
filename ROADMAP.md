@@ -11,8 +11,10 @@
       + 单边 stencil 边界闭合 (2nd/3rd/4th order 对照)
 - [x] Day 5: 边界条件续: ghost point + Dirichlet/Neumann
       (填充阶数对照); 二阶导数算子 (二阶配 ghost / 四阶单边闭合)
-- [ ] 圆柱坐标几何 (R, Z, phi) 度规与算子
-      (Haowei 2026-12-16 选定: 环向 phi 傅里叶 + R-Z 结构化网格)
+- [x] Day 6: 圆柱坐标几何 (R, Z, phi) 度规与算子
+      (Haowei 2026-12-16 选定: 环向 phi 傅里叶模 + R-Z 结构化网格;
+      数据布局 [n_R, n_Z, n_max+1] 复模系数, grad/div/curl/laplacian
+      柱坐标形式, 1/R 度规因子, 守恒形式 (1/R)d_R(R A_R))
 
 ## MHD 物理层
 - [ ] Ideal MHD 方程 RHS (原始变量, 周期盒)
